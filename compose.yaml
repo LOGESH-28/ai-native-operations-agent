@@ -1,0 +1,74 @@
+# Kit infrastructure (db, kit) is unchanged; api and worker are added below.
+# Required service names: api (host 8090), worker, db, kit.
+# API and worker use PostgreSQL for ALL durable application state.
+x-app-env: &app-env
+  DATABASE_URL: ${DATABASE_URL:-postgresql://assessment_ai:local-assessment-only@db:5432/assessment_ai}
+  KIT_BASE_URL: ${TOOL_BASE_URL:-http://kit:8091}
+  KIT_TOOL_TOKEN: ${TOOL_API_KEY:-kit-tool-token}
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://kit:8091/v1}
+  LLM_API_KEY: ${LLM_API_KEY:-kit-model-token}
+  LLM_MODEL: ${LLM_MODEL:-fixture}
+  LLM_MODE: ${LLM_MODE:-fixture}
+  LLM_TEMPERATURE: ${LLM_TEMPERATURE-0}
+  LLM_MAX_TOKENS: ${LLM_MAX_TOKENS-1024}
+  LLM_JSON_MODE: ${LLM_JSON_MODE:-0}
+  DATA_DIR: /assessment-data
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: assessment_ai
+      POSTGRES_USER: assessment_ai
+      POSTGRES_PASSWORD: local-assessment-only
+    volumes:
+      - app-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U assessment_ai -d assessment_ai"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  kit:
+    build: ./kit
+    ports:
+      - "${KIT_PORT:-8091}:8091"
+    volumes:
+      - "${ASSESSMENT_DATA_DIR:-./kit/data}:/assessment-data:ro"
+      - kit-state:/state
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8091/healthz')"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  api:
+    build: .
+    # Only the api runs migrations (advisory-locked) and the idempotent document seed.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8090"]
+    environment: *app-env
+    ports:
+      - "8090:8090"
+    volumes:
+      - "${ASSESSMENT_DATA_DIR:-./kit/data}:/assessment-data:ro"
+    depends_on:
+      db: {condition: service_healthy}
+      kit: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8090/healthz')"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    restart: unless-stopped
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker"]
+    environment: *app-env
+    volumes:
+      - "${ASSESSMENT_DATA_DIR:-./kit/data}:/assessment-data:ro"
+    depends_on:
+      db: {condition: service_healthy}
+      kit: {condition: service_healthy}
+      api: {condition: service_healthy}
+    restart: unless-stopped
+volumes:
+  app-db:
+  kit-state:
