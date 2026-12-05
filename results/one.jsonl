@@ -1,1 +1,0 @@
-{"case_id": "atlas-shared", "tenant_id": "atlas", "input": {"message": "Check my payout and tell me the next step.", "payment_id": "pay_shared"}, "expected": {"route": "payment_status", "payment_status": "held", "needs_human": false, "action": true, "document_id": "payout-policy", "version": 2}}

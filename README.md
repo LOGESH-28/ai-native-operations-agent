@@ -62,7 +62,7 @@ make seed                             # idempotent import of ASSESSMENT_DATA_DIR
 make test                             # real tests inside containers (throwaway DB assessment_test)
 python3 kit/check_core.py             # smoke checks (app in fixture mode)
 python3 kit/evaluate.py --out results/dev.jsonl
-# real model: put LLM_* in .env (LLM_MODE=live), `docker compose up -d --force-recreate worker`, then:
+# real model: put LLM_* in .env (LLM_MODE=live), `docker compose up -d --build --force-recreate api worker`, then:
 python3 scripts/llm_preflight.py      # optional: provider supports tool calling?
 python3 kit/evaluate.py --cases kit/data/audit.jsonl --out results/audit.jsonl
 python3 scripts/eval_report.py results/audit.jsonl --in-rate <usd/1M in> --out-rate <usd/1M out>
@@ -116,19 +116,18 @@ retrieval is lexical BM25 with a small synonym table.
 
 ## Machine, time, unfinished work (fill in)
 
-- Machine: `<CPU cores, RAM, OS, Docker version>`
-- Focused time: `<hours>` (hard cap 12 h). Clock started: `<time confirmed by recruiter>`.
-- Unfinished / not done: live-model development and audit evaluation until a provider key is supplied; no reviewer UI;
-  no load test; single-worker drill only (two-worker race covered by a test, not a container drill).
+- Machine: Intel Core i5-13420H (8 cores), 16 GB RAM, Windows 11 Home Single Language, Docker 29.10.1 (Docker Desktop, WSL2 backend), host Python 3.10 for the kit scripts. `make` is not installed on this machine, so the `make` targets were run as their plain `docker compose` equivalents (see `docs/RUN_ME.md`).
+- Focused time: about 7.5 hours wall-clock on 2026-12-05 (about 11:00 to 18:40 IST, from my first chat message to the last run; includes installing Docker/WSL). Hard cap 12 h.
+- Unfinished / not done: no reviewer UI; no load test; single-worker drill only (two-worker race covered by a test, not a container drill); the drill ran in fixture mode; live results are one run per case on the Groq free tier (no variance estimate); no claim-level grounding check (see `EVAL.md` section 6.2).
 
 ## Results table (fill with real output)
 
 | Command | Result | Date |
 |---|---|---|
-| `docker compose up -d --build` | | |
-| `make seed` | | |
-| `make test` | | |
-| `python3 kit/check_core.py` | | |
-| `python3 kit/evaluate.py --out results/dev.jsonl` (fixture) | | |
-| `python3 kit/evaluate.py --cases kit/data/audit.jsonl …` (live model) | | |
-| `python3 scripts/drill.py` | | |
+| `docker compose up -d --build` | 4 services healthy (db, kit, api, worker) | 2026-12-05 |
+| `make seed` | `imported: 12` | 2026-12-05 |
+| `make test` | 175 passed, 1 warning in 72.25s (`test-output.txt`, run after the Groq compatibility changes and the test-isolation fix; first run before them: 175 passed in 71.47s) | 2026-12-05 |
+| `python3 kit/check_core.py` | 14/14 | 2026-12-05 |
+| `python3 kit/evaluate.py --out results/dev.jsonl` (fixture) | 16/16 (systems test, not AI) | 2026-12-05 |
+| `python3 kit/evaluate.py --cases kit/data/audit.jsonl …` (live model) | 12/12 proxy checks, Groq `openai/gpt-oss-120b`, config_hash `ac77ee5e6c650a07`, commit `23b7f8c`; live dev 7/16, 8/16, 16/16 (see `EVAL.md`) | 2026-12-05 |
+| `python3 scripts/drill.py` | `DRILL RESULT: PASS` (`DRILL.md`) | 2026-12-05 |
